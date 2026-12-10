@@ -23,19 +23,19 @@ export function rental(x){
  if(weight<=0||x.material<=0||x.retail<=0||x.labor<0||x.costLabor<0||x.discount<0||old<0||x.recovery<0)throw Error('请检查克重、单价及工费');
  const sale=(x.retail+x.labor-x.discount)*weight;
  if(sale<=0)throw Error('成交金额必须大于零');
- const goldTax=x.goldTax??0.072,laborTax=x.laborTax??0.13,packRate=x.packRate??0.027;
- const goldCost=x.material*(1+goldTax),taxedCost=(goldCost+x.costLabor*(1+laborTax))*weight;
- const packing=taxedCost*packRate,credit=old*x.recovery,due=sale-credit;
+ const goldTax=x.goldTax??0.072,laborTax=x.laborTax??0.08,packRate=x.packRate??0.027;
+ const goldCost=x.material*(1+goldTax),baseCost=(goldCost+x.costLabor*(1+laborTax))*weight;
+ const taxedCost=baseCost*(1+packRate),packing=taxedCost-baseCost,credit=old*x.recovery,due=sale-credit;
  if(due< -1e-8)throw Error('旧金抵扣超过成交金额，请核对；退款业务需单独处理');
  const beforeReceipt=sale*(1-cardRate-shoppingRate),settle=couponSettlement(x.branch,Math.max(0,due),x.plan);
  const card=settle.cash*cardRate,shoppingFee=due*shoppingRate,mallFee=sale*b.mallRate,received=due-card-shoppingFee-mallFee;
  if(received<0)throw Error('补差额不足覆盖商场及收款费用，现有表格没有此情形的计税口径，暂停利润输出');
- const divisor=general?1.13:1.01,taxRate=general?0.02:0.01,tax=received/divisor*(taxRate+0.05+0.0036);
+ const divisor=general?1.13:1.01,taxRate=general?0.02:0.01,tax=due/divisor*(taxRate+0.05)*1.06;
  const commission=(x.exchange?beforeReceipt:sale)*(x.commissionRate??0.004);
- const loss=old*(x.recovery-goldCost),gross=sale-taxedCost-loss-packing;
- const original=x.exchange?sale-taxedCost-loss-tax-commission-mallFee:sale-taxedCost-packing-card-shoppingFee-tax-commission-mallFee;
- const adjusted=x.exchange?original-packing-card-shoppingFee-settle.couponCost:original-settle.couponCost;
- return {sale,taxedCost,packing,credit,due,card,shoppingFee,mallFee,received,tax,commission,loss,gross,original,adjusted,margin:adjusted/sale,originalMargin:original/sale,...settle,template:(b.pending?'假设试算 · ':'')+(general?'一般纳税人 · Excel口径':'个体户 · Excel口径')};
+ const loss=old*(x.recovery-goldCost),gross=sale-taxedCost-loss;
+ const original=x.exchange?sale-taxedCost-loss-tax-commission-mallFee:sale-taxedCost-card-shoppingFee-tax-commission-mallFee;
+ const adjusted=x.exchange?original-card-shoppingFee-settle.couponCost:original-settle.couponCost;
+ return {sale,baseCost,taxedCost,packing,credit,due,card,shoppingFee,mallFee,received,tax,taxDivisor:divisor,vatRate:taxRate,goldTax,laborTax,packRate,commission,loss,gross,original,adjusted,margin:adjusted/sale,originalMargin:original/sale,...settle,template:(b.pending?'假设试算 · ':'')+(general?'一般纳税人 · 更新口径':'个体户 · 更新口径')};
 }
 export function htf(x){
  validate(x);const b=resolveBranch(x.branch);if(!b.coupon)throw Error('该计算模板仅适用于 HTF');
